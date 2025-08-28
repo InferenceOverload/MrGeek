@@ -1,0 +1,23 @@
+# SWE-agent configuration with AWS Bedrock model and Modal cloud deployment
+# This uses Modal.com for cloud sandboxing (serverless GPUs)
+
+agent:
+  model:
+    name: bedrock-claude-sonnet-4
+    region_name: us-east-1
+    temperature: 1.0
+    max_tokens: 4096
+    thinking_mode: instant  # or 'extended' for deeper reasoning
+    per_instance_cost_limit: 5.0
+    total_cost_limit: 50.0
+    completion_kwargs:
+      top_p: 0.95
+
+# Modal deployment configuration
+env:
+  deployment:
+    type: modal
+    image: python:3.11  # Base image
+    # Modal will automatically handle the container deployment
+    # You need to have Modal CLI installed and authenticated
+    # Run: pip install modal && modal token new

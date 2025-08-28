@@ -1,0 +1,60 @@
+# AWS Bedrock + Fargate Configuration (Auto-configured)
+# Generated on Thu Aug 28 15:09:25 EDT 2025
+
+agent:
+  history_processors:
+    - type: last_n_observations
+      n: 5
+  templates:
+    system_template: |-
+      You are a helpful assistant that can interact with a computer to solve tasks.
+    instance_template: |-
+      <uploaded_files>
+      {{working_dir}}
+      </uploaded_files>
+      I've uploaded a python code repository in the directory {{working_dir}}. Consider the following PR description:
+
+      <pr_description>
+      {{problem_statement}}
+      </pr_description>
+
+      Can you help me implement the necessary changes to the repository so that the requirements specified in the <pr_description> are met?
+      I've already taken care of all changes to any of the test files described in the <pr_description>. This means you DON'T have to modify the testing logic or any of the tests in any way!
+      Your task is to make the minimal changes to non-tests files in the {{working_dir}} directory to ensure the <pr_description> is satisfied.
+      Follow these steps to resolve the issue:
+      1. As a first step, it might be a good idea to find and read code relevant to the <pr_description>
+      2. Create a script to reproduce the error and execute it with `python <filename.py>` using the bash tool, to confirm the error
+      3. Edit the sourcecode of the repo to resolve the issue
+      4. Rerun your reproduce script and confirm that the error is fixed!
+      5. Think about edgecases and make sure your fix handles them as well
+      Your thinking should be thorough and so it's fine if it's very long.
+    next_step_template: |-
+      OBSERVATION:
+      {{observation}}
+    next_step_no_output_template: |-
+      Your command ran successfully and did not produce any output.
+      
+  model:
+    name: bedrock-claude-sonnet-4  # Using Claude Sonnet 4 with inference profile
+    region_name: us-east-1
+    temperature: 1.0
+    max_tokens: 8192
+    thinking_mode: instant
+    per_instance_cost_limit: 5.0
+    total_cost_limit: 50.0
+    completion_kwargs:
+      top_p: 0.95
+
+env:
+  deployment:
+    type: fargate
+    image: python:3.11
+    cluster_name: swe-agent-cluster
+    execution_role_prefix: swe-agent-execution-role
+    task_definition_prefix: swe-agent-task
+    security_group_prefix: swe-agent-sg
+    log_group: /ecs/swe-agent
+    # Only CPU and memory go in fargate_args
+    fargate_args:
+      cpu: "1024"
+      memory: "4096"

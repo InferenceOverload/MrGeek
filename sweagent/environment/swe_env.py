@@ -168,7 +168,11 @@ class SWEEnv:
     def close(self) -> None:
         """Shutdown SWE-ReX deployment etc."""
         self.logger.info("Beginning environment shutdown...")
-        asyncio.run(self.deployment.stop())
+        try:
+            asyncio.run(self.deployment.stop())
+        except Exception as e:
+            # Container might already be stopped or unreachable
+            self.logger.debug(f"Error during deployment shutdown (this is often expected): {e}")
         self._chook.on_close()
 
     # MARK: Helper functions #
@@ -217,10 +221,18 @@ class SWEEnv:
         """
         self.logger.log(logging.TRACE, "Input:\n%s", input)  # type: ignore
         rex_check = "silent" if check else "ignore"
-        r = asyncio.run(
-            self.deployment.runtime.run_in_session(BashAction(command=input, timeout=timeout, check=rex_check))
-        )
-        output = r.output
+        try:
+            r = asyncio.run(
+                self.deployment.runtime.run_in_session(BashAction(command=input, timeout=timeout, check=rex_check))
+            )
+            output = r.output
+        except Exception as e:
+            # If we get a connection error, the container might be shutting down
+            if "Cannot connect to host" in str(e) or "Connect call failed" in str(e):
+                self.logger.warning(f"Container appears to be shutting down: {e}")
+                # Return empty output to allow graceful shutdown
+                return ""
+            raise
         self.logger.log(logging.TRACE, "Output:\n%s", output)  # type: ignore
         if check != "ignore" and r.exit_code != 0:
             self.logger.error(f"{error_msg}:\n{output}")

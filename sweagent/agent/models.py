@@ -149,8 +149,8 @@ class GenericAPIModelConfig(PydanticBaseModel):
     Basic example: `{"identifier": "hf-internal-testing/llama-tokenizer"}`
     """
 
-    # pydantic
-    model_config = ConfigDict(extra="forbid")
+    # pydantic - allow extra fields for bedrock models
+    model_config = ConfigDict(extra="ignore")
 
     def get_api_keys(self) -> list[str]:
         """Returns a list of API keys that were explicitly set in this config.
@@ -867,6 +867,18 @@ class LiteLLMModel(AbstractModel):
 
 def get_model(args: ModelConfig, tools: ToolConfig) -> AbstractModel:
     """Returns correct model object given arguments and commands"""
+    # Check if it's a Bedrock model based on name
+    if hasattr(args, 'name') and args.name.startswith('bedrock-'):
+        # Import locally to avoid circular imports
+        from sweagent.agent.bedrock_models import BedrockModel, BedrockModelConfig, MODEL_ID_MAPPINGS
+        
+        # Check if it's in the mappings or starts with bedrock-
+        if args.name.startswith('bedrock-') or args.name in MODEL_ID_MAPPINGS:
+            # Convert GenericAPIModelConfig to BedrockModelConfig if needed
+            if isinstance(args, GenericAPIModelConfig):
+                args = BedrockModelConfig(**args.model_dump())
+            return BedrockModel(args, tools)
+    
     # Convert GenericAPIModelConfig to specific model config if needed
     if isinstance(args, GenericAPIModelConfig) and not isinstance(
         args, HumanModelConfig | HumanThoughtModelConfig | ReplayModelConfig | InstantEmptySubmitModelConfig
@@ -892,5 +904,6 @@ def get_model(args: ModelConfig, tools: ToolConfig) -> AbstractModel:
     elif args.name == "instant_empty_submit":
         assert isinstance(args, InstantEmptySubmitModelConfig), f"Expected {InstantEmptySubmitModelConfig}, got {args}"
         return InstantEmptySubmitTestModel(args, tools)
+    
     assert isinstance(args, GenericAPIModelConfig), f"Expected {GenericAPIModelConfig}, got {args}"
     return LiteLLMModel(args, tools)

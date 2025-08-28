@@ -1,0 +1,33 @@
+# SWE-agent configuration with AWS Bedrock model and AWS Fargate deployment
+# This uses cloud sandboxing via AWS Fargate instead of local Docker
+
+agent:
+  model:
+    name: bedrock-claude-sonnet-4
+    region_name: us-east-1
+    temperature: 1.0
+    max_tokens: 4096
+    thinking_mode: instant  # or 'extended' for deeper reasoning
+    per_instance_cost_limit: 5.0
+    total_cost_limit: 50.0
+    completion_kwargs:
+      top_p: 0.95
+
+# AWS Fargate deployment configuration  
+env:
+  deployment:
+    type: fargate
+    image: python:3.11  # Base Python image (sweagent will be installed)
+    cluster_name: swe-agent-cluster
+    execution_role_prefix: swe-agent-execution-role
+    task_definition_prefix: swe-agent-task
+    security_group_prefix: swe-agent-sg
+    log_group: /ecs/swe-agent
+    # AWS Fargate specific arguments
+    fargate_args:
+      cpu: "1024"  # 1 vCPU
+      memory: "4096"  # 4 GB RAM
+      region: us-east-1  # AWS region for Fargate
+      # Optional: Specify VPC and subnet IDs if needed
+      # subnets: "subnet-xxx,subnet-yyy"  # Your subnet IDs
+      # security_groups: "sg-xxx"  # Your security group ID
